@@ -604,7 +604,7 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 moneda f ON a.idmoneda = f.id
             WHERE
                 b.idpresupuesto = $idpresupuesto
-            UNION ALL SELECT 
+            UNION SELECT
                 a.id,
                 b.id AS idpresupuesto,
                 CONCAT(b.idpresupuesto, '-', b.correlativo) AS presupuesto,
