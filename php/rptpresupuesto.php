@@ -604,7 +604,7 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 moneda f ON a.idmoneda = f.id
             WHERE
                 b.idpresupuesto = $idpresupuesto
-            UNION SELECT
+            UNION ALL SELECT
                 a.id,
                 b.id AS idpresupuesto,
                 CONCAT(b.idpresupuesto, '-', b.correlativo) AS presupuesto,
@@ -714,6 +714,7 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
         $grupo['total'] = round($grupo['total'], 2);
         $grupo['t_peque'] = round($grupo['t_peque'], 2);
     }
+    unset($grupo);
 
     $totalGeneral = [
         't_subtotal' => 0,
