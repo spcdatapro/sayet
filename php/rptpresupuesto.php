@@ -591,7 +591,8 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 f.simbolo AS moneda, 
                 a.tipocambio,
                 a.idmoneda,
-                a.idtipocompra
+                a.idtipocompra,
+                g.notas
             FROM
                 compra a
                     INNER JOIN
@@ -602,8 +603,11 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 tipofactura d ON a.idtipofactura = d.id
                     INNER JOIN 
                 moneda f ON a.idmoneda = f.id
+                    INNER JOIN
+				tipofactura g ON a.idtipofactura = g.id
             WHERE
                 b.idpresupuesto = $idpresupuesto
+                    AND a.idreembolso = 0
             UNION ALL SELECT
                 a.id,
                 b.id AS idpresupuesto,
@@ -619,7 +623,8 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 f.simbolo AS moneda,
                 a.tipocambio,
                 a.idmoneda,
-                a.idtipocompra
+                a.idtipocompra,
+                g.notas
             FROM
                 compra a
                     INNER JOIN
@@ -632,6 +637,8 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
                 tipofactura e ON a.idtipofactura = e.id
                     INNER JOIN 
                 moneda f ON a.idmoneda = f.id
+                    INNER JOIN
+				tipofactura g ON a.idtipofactura = g.id
             WHERE
                 b.idpresupuesto = $idpresupuesto
             ORDER BY 2 , 9";
@@ -657,11 +664,11 @@ $app->get('/compras_ot/:idpresupuesto', function ($idpresupuesto) {
             ];
         }
 
-        $subtotal = (float) $compra->subtotal;
-        $iva      = (float) $compra->iva;
-        $retiva   = (float) $compra->retiva;
-        $isr      = (float) $compra->isr;
-        $total    = (float) $compra->total;
+        $subtotal = $compra->notas ? (float) $compra->subtotal * -1 : (float) $compra->subtotal;
+        $iva      = $compra->notas ? (float) $compra->iva * -1 : (float) $compra->iva;
+        $retiva   = $compra->notas ? (float) $compra->retiva * -1 : (float) $compra->retiva;
+        $isr      = $compra->notas ? (float) $compra->isr * -1 : (float) $compra->isr;
+        $total    = $compra->notas ? (float) $compra->total * -1 : (float) $compra->total;
 
         // Convertir a moneda local únicamente los totales del presupuesto.
         $factorCambio = ((int) $compra->idmoneda === 2)
