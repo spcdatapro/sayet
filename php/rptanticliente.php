@@ -666,15 +666,28 @@ $app->post('/anticliente', function(){
     // echo $query; return;
     $data = $db->getQuery($query);
 
-    $totalGeneral = 0;
+    $totalesGenerales = [
+        'a30' => 0,
+        'a60' => 0,
+        'a90' => 0,
+        'aMas' => 0,
+        'saldo' => 0
+    ];
     foreach($data as $dat) {
         asignarMonto($dat);
-        $totalGeneral += (float)$dat->saldo;
+        $totalesGenerales['a30'] += (float)$dat->a30;
+        $totalesGenerales['a60'] += (float)$dat->a60;
+        $totalesGenerales['a90'] += (float)$dat->a90;
+        $totalesGenerales['aMas'] += (float)$dat->amas;
+        $totalesGenerales['saldo'] += (float)$dat->saldo;
     }
-    $totalGeneral = round($totalGeneral, 2);
     $n2l = new NumberToLetterConverter();
-    $letra->total_general_letras = ($totalGeneral < 0 ? 'MENOS ' : '')
-        .$n2l->to_word_int(number_format(abs($totalGeneral), 2, '.', ''), 'GTQ');
+    foreach($totalesGenerales as $campo => $total) {
+        $total = round($total, 2);
+        $letra->{'total_'.$campo} = ($total < 0 ? 'MENOS ' : '')
+            .$n2l->to_word_int(number_format(abs($total), 2, '.', ''), 'GTQ');
+    }
+    $letra->total_general_letras = $letra->total_saldo;
 
     $cntsFacturas = count($data);
 
