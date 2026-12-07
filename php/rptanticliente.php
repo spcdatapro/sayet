@@ -3,7 +3,6 @@ set_time_limit(0);
 ini_set('memory_limit', '1536M');
 require 'vendor/autoload.php';
 require_once 'db.php';
-require_once 'NumberToLetterConverter.class.php';
 
 $app = new \Slim\Slim();
 $app->response->headers->set('Content-Type', 'application/json');
@@ -681,13 +680,10 @@ $app->post('/anticliente', function(){
         $totalesGenerales['aMas'] += (float)$dat->amas;
         $totalesGenerales['saldo'] += (float)$dat->saldo;
     }
-    $n2l = new NumberToLetterConverter();
     foreach($totalesGenerales as $campo => $total) {
-        $total = round($total, 2);
-        $letra->{'total_'.$campo} = ($total < 0 ? 'MENOS ' : '')
-            .$n2l->to_word_int(number_format(abs($total), 2, '.', ''), 'GTQ');
+        $letra->{'total_'.$campo} = round($total, 2);
     }
-    $letra->total_general_letras = $letra->total_saldo;
+    $letra->total_general = $letra->total_saldo;
 
     $cntsFacturas = count($data);
 
