@@ -3,6 +3,7 @@ set_time_limit(0);
 ini_set('memory_limit', '1536M');
 require 'vendor/autoload.php';
 require_once 'db.php';
+require_once 'NumberToLetterConverter.class.php';
 
 $app = new \Slim\Slim();
 $app->response->headers->set('Content-Type', 'application/json');
@@ -665,9 +666,15 @@ $app->post('/anticliente', function(){
     // echo $query; return;
     $data = $db->getQuery($query);
 
+    $totalGeneral = 0;
     foreach($data as $dat) {
         asignarMonto($dat);
+        $totalGeneral += (float)$dat->saldo;
     }
+    $totalGeneral = round($totalGeneral, 2);
+    $n2l = new NumberToLetterConverter();
+    $letra->total_general_letras = ($totalGeneral < 0 ? 'MENOS ' : '')
+        .$n2l->to_word_int(number_format(abs($totalGeneral), 2, '.', ''), 'GTQ');
 
     $cntsFacturas = count($data);
 
