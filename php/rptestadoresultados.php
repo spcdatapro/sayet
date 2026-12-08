@@ -40,7 +40,7 @@ $app->post('/rptestres', function () {
         $db->doQuery($query);
     }
 
-    $query = "SELECT a.ingresos - b.gastos AS estado ";
+    $query = "SELECT ABS(a.ingresos) - ABS(b.gastos) AS estado ";
     $query .= "FROM (SELECT idcuenta, saldo AS ingresos FROM $tblname WHERE estotal = 1 AND ingresos = 1) a ";
     $query .= "INNER JOIN (SELECT idcuenta, saldo AS gastos FROM $tblname WHERE estotal = 1 AND ingresos = 0) b ON a.idcuenta = b.idcuenta";
     $estado = round((float) $db->getOneField($query), 2);
