@@ -937,7 +937,7 @@ function getPagos($orden, $db, $esmultiple, $ids = null) {
                     SUBSTRING(LOWER(a.conceptomayor), 1, 48) AS concepto,
                     e.simbolo AS moneda,
                     e.id AS idmoneda,
-                    IF(a.idtipofactura > 8, TRUE, NULL) AS nc,
+                    IF(b.notas = 1, TRUE, NULL) AS nc,
                     a.ordentrabajo AS ot,
                     a.retiva
                 FROM
@@ -998,7 +998,7 @@ function getPagos($orden, $db, $esmultiple, $ids = null) {
                             SUBSTRING(a.conceptomayor, 1, 48) AS concepto,
                             d.simbolo AS moneda,
                             d.id AS idmoneda,
-                            IF(a.idtipofactura > 8, TRUE, NULL) AS nc,
+                            IF(b.notas = 1, TRUE, NULL) AS nc,
                             a.ordentrabajo AS ot,
                             a.retiva
                         FROM
@@ -1036,7 +1036,7 @@ function getPagos($orden, $db, $esmultiple, $ids = null) {
                 SUBSTRING(a.conceptomayor, 1, 48) AS concepto,
                 d.simbolo AS moneda,
                 d.id AS idmoneda,
-                IF(a.idtipofactura > 8, TRUE, NULL) AS nc,
+                IF(b.notas = 1, TRUE, NULL) AS nc,
                 a.ordentrabajo AS ot,
                 a.retiva
             FROM
@@ -1114,7 +1114,7 @@ function getPagos($orden, $db, $esmultiple, $ids = null) {
                     SUBSTRING(a.conceptomayor, 1, 48) AS concepto,
                     d.simbolo AS moneda,
                     d.id AS idmoneda,
-                    IF(a.idtipofactura > 8, TRUE, NULL) AS nc,
+                    IF(b.notas = 1, TRUE, NULL) AS nc,
                     a.ordentrabajo AS ot,
                     a.retiva
                 FROM
@@ -1225,8 +1225,8 @@ function getTotales($orden, $db, $esmultiple, $ids = null) {
 
     // traer monto, moneda, idordentrabajo y tipocambio de compra
     $query = "SELECT a.id, (a.totfact - IFNULL(b.monto, 0)) as totfact, a.idmoneda, a.tipocambio, a.isr, a.ordentrabajo AS ot, a.retiva FROM compra a 
-    LEFT JOIN (SELECT idcompra, SUM(monto) AS monto FROM detnotacompra GROUP BY idcompra) b ON b.idcompra = a.id WHERE a.ordentrabajo IN($ids_str) AND a.idreembolso = 0 
-    AND a.idtipofactura < 8
+    LEFT JOIN (SELECT idcompra, SUM(monto) AS monto FROM detnotacompra GROUP BY idcompra) b ON b.idcompra = a.id INNER JOIN tipofactura c ON c.id = a.idtipofactura WHERE a.ordentrabajo IN($ids_str) AND a.idreembolso = 0 
+    AND c.notas = 0
     UNION ALL SELECT b.id, b.totfact, b.idmoneda, b.tipocambio, b.isr, a.ordentrabajo, b.retiva AS ot FROM reembolso a 
     INNER JOIN compra b ON b.idreembolso = a.id WHERE a.ordentrabajo IN($ids_str)";
     $tcompras = $db->getQuery($query);
