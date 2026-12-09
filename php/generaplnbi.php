@@ -538,4 +538,19 @@ $app->post('/tran_premio', function() {
     }
 });
 
+$app->post('/regenerar_detalle', function () {
+    // d = fechas y idempresa
+    $db = new dbcpm;
+    $d = json_decode(file_get_contents('php://input'));
+
+    $concepto = $db->getOneField("SELECT SUBSTRING(concepto, 10) AS concepto FROM tranban WHERE id = $d->idtranban");
+    $idbanco = $db->getOneField("SELECT idbanco FROM tranban WHERE id = $d->idtranban");
+    $mediopago = 'nota debito';
+
+    $query = "SELECT idcuentac FROM banco WHERE id = $idbanco"; 
+    $idctabco = (int)$db->getOneField($query);
+
+    genDetContDoc($db, $d, $d->idtranban, $concepto, $idctabco, $mediopago);
+});
+
 $app->run();
