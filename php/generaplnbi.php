@@ -52,7 +52,7 @@ function insertaDetalleContable($origen, $iddocto, $idcuentac, $debe, $haber, $c
 }
 
 function genDetContDoc($db, $d, $idtranban, $concepto, $idctabanco, $mediopago, $idempleado = 0){
-
+    $db->doQuery("DELETE FROM detallecontable WHERE origen = 1 AND idorigen = $idtranban");
     $mediopago = (int)$mediopago === 3 ? 'nota debito' : 'cheque';
 
     $query = "SELECT b.idempresadebito AS deptodeb, a.fecha, SUM(a.anticipo) AS anticipo, SUM(a.sueldoordinario) AS suel_ord, SUM(a.sueldoextra) AS suel_ext, SUM(a.bonificacion) AS bonifica, ";
@@ -545,7 +545,7 @@ $app->post('/regenerar_detalle', function () {
 
     $concepto = $db->getOneField("SELECT SUBSTRING(concepto, 10) AS concepto FROM tranban WHERE id = $d->idtranban");
     $idbanco = $db->getOneField("SELECT idbanco FROM tranban WHERE id = $d->idtranban");
-    $mediopago = 'nota debito';
+    $mediopago = 3;
 
     $query = "SELECT idcuentac FROM banco WHERE id = $idbanco"; 
     $idctabco = (int)$db->getOneField($query);
