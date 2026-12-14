@@ -37,7 +37,8 @@
                 return comunFact.doGET(urlBase + '/getproycompra/' + idproycompra);
             },
             getMontoOt: (idot) => comunFact.doGET(`${urlBase}/montoots/${idot}`),
-            getCheques: (idot) => comunFact.doGET(`${urlBase}/selcheques/${idot}`),
+            // getCheques: (idot) => comunFact.doGET(`${urlBase}/selcheques/${idot}`),
+            getCheques: (idproveedor) => comunFact.doGET(`${urlBase}/selcheques/${idproveedor}`),
             getChequesProveedor: (obj) => comunFact.doPOST(urlBase + '/lstchq', obj),
             getOtsProveedor: (idproveedor, idempresa) => comunFact.doGET(`${urlBase}/selots/${idproveedor}/${idempresa}`),
             getFacturas: (idproveedor, idempresa) => comunFact.doGET(`${urlBase}/selfacturas/${idproveedor}/${idempresa}`),

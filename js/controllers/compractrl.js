@@ -128,7 +128,7 @@
                     compraSrvc.getMontoOt(idot).then(d => {
                         $scope.montoMax = d.monto;
                     });
-                    compraSrvc.getCheques(idot).then(d => { $scope.losCheques = d; });
+                    // compraSrvc.getCheques(idot).then(d => { $scope.losCheques = d; });
                 } else {
                     $scope.montoMax = 999999999;
                 }
@@ -352,6 +352,7 @@
             $scope.getConcepto = (qProv) => {
                 $scope.chkExisteCompra();
                 $scope.loadPresupuestosProveedor(qProv.id);
+                compraSrvc.getCheques(qProv.id).then(d => { $scope.losCheques = d; });
                 $scope.loadFacturas(qProv.id);
                 if (!$scope.laCompra.id > 0) {
                     if (!!qProv) {

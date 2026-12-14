@@ -877,14 +877,17 @@ $app->get('/montoots/:idot', function($idot){
     print json_encode(['monto' => $monto ? $monto : 0.00 ]);
 });
 
-$app->get('/selcheques/:idot', function($idot){
+// $app->get('/selcheques/:idot', function($idot){
+$app->get('/selcheques/:idproveedor', function($idproveedor){
     $db = new dbcpm();
 
     $query = "SELECT a.id, b.idmoneda, a.numero, FORMAT(IF(a.isr > 0.00, a.monto + a.isr, a.monto), 2) AS monto, ROUND(a.tipocambio, 5) AS tipocambio, a.concepto, a.tipotrans AS tipo, b.nombre AS banco, c.simbolo AS moneda, a.isr
             FROM tranban a
             INNER JOIN banco b ON b.id = a.idbanco 
             INNER JOIN moneda c ON  c.id = b.idmoneda
-            WHERE a.iddetpresup = $idot AND a.anticipo = 1 AND a.idfact IS NULL AND a.idreembolso IS NULL ";
+            WHERE a.idbeneficiario = $idproveedor AND a.origenbene = 1
+            -- a.iddetpresup = $idot 
+            AND a.anticipo = 1 AND a.idfact IS NULL AND a.idreembolso IS NULL ";
     print $db->doSelectASJson($query);
 });
 
