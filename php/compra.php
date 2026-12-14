@@ -887,7 +887,7 @@ $app->get('/selcheques/:idproveedor', function($idproveedor){
             INNER JOIN moneda c ON  c.id = b.idmoneda
             WHERE a.idbeneficiario = $idproveedor AND a.origenbene = 1
             -- a.iddetpresup = $idot 
-            AND a.anticipo = 1 AND a.idfact IS NULL AND a.idreembolso IS NULL ";
+            AND a.anticipo = 1 AND a.idfact IS NULL AND a.idreembolso IS NULL AND a.id NOT IN (SELECT idtranban FROM detpagocompra) AND (a.iddocliquida = 0 OR a.iddocliquida IS NULL) AND a.anulado = 0 AND a.beneficiario NOT LIKE '%ANULADO%'";
     print $db->doSelectASJson($query);
 });
 
