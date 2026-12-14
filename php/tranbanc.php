@@ -99,6 +99,14 @@ function insertaDetalleContable($d, $idorigen){
     };
 };
 
+function insertaDetalleContableInverso($iddocliquida, $idorigen){
+    $db = new dbcpm();
+    $query = "INSERT INTO detallecontable(origen, idorigen, idcuenta, debe, haber, conceptomayor, anulado) ";
+    $query.= "SELECT 1, $idorigen, idcuenta, haber, debe, conceptomayor, 0 FROM detallecontable ";
+    $query.= "WHERE origen = 1 AND idorigen = $iddocliquida AND anulado = 0";
+    $db->doQuery($query);
+};
+
 $app->post('/doinsdetcont', function(){
     $d = json_decode(file_get_contents('php://input'));
     insertaDetalleContable($d->obj, $d->lastid);
@@ -132,9 +140,11 @@ $app->post('/c', function(){
         $tipo = "success";
         $mensaje = "Transacción insertada con éxito.";
     }
+    if((int)$d->iddocliquida > 0){
+        $db->doQuery("UPDATE tranban SET liquidado = 1 WHERE id = $d->iddocliquida");
+    }
     if(in_array($d->tipotrans, $tentrada)){
         if($d->iddocliquida > 0){
-            $db->doQuery("UPDATE tranban SET liquidado = 1 where id = $d->iddocliquida"); 
             $db->doQuery("DELETE FROM detpagocompra WHERE idtranban = $d->iddocliquida");
             $db->doQuery("UPDATE tranban SET idfact = NULL where id = $d->iddocliquida");
             // $db->doQuery("UPDATE tranban SET anticipo = WHERE id = $d->iddocliquida");
@@ -162,8 +172,11 @@ $app->post('/c', function(){
     }
     if(in_array($d->tipotrans, $ttsalida)){
         if($d->tipotrans === 'C'){ $db->doQuery("UPDATE banco SET correlativo = correlativo + 1 WHERE id = ".$d->idbanco); }
-        //Inserta detalle contable
-        insertaDetalleContable($d, $lastid);
+        if((int)$d->iddocliquida > 0){
+            insertaDetalleContableInverso($d->iddocliquida, $lastid);
+        }else{
+            insertaDetalleContable($d, $lastid);
+        }
         //Actualización de pago de OT, en caso de que tenga OT
         if((int)$d->iddetpresup > 0 && (int)$d->iddetpagopresup > 0){
             $query = "UPDATE detpagopresup SET pagado = 1, origen = 1, idorigen = $lastid WHERE id = $d->iddetpagopresup";
@@ -209,6 +222,9 @@ $app->post('/u', function(){
     $query.= "iddetpagopresup = $d->iddetpagopresup, idproyecto = $d->idproyecto, iddocliquida = $d->iddocliquida, numban = $d->numban, ultusuario = $d->idusuario ";
     $query.= "WHERE id = $d->id";
     $db->doQuery($query);
+    if((int)$d->iddocliquida > 0){
+        $db->doQuery("UPDATE tranban SET liquidado = 1 WHERE id = $d->iddocliquida");
+    }
 
     insertarBitacora($db, $d->id, 1, $d->idusuario, 'M', $antes);
 
@@ -233,8 +249,11 @@ $app->post('/u', function(){
 
     if(in_array($d->tipotrans, $ttsalida)){
         //if($d->tipotrans === 'C'){ $db->doQuery("UPDATE banco SET correlativo = correlativo + 1 WHERE id = ".$d->idbanco); }
-        //Inserta detalle contable
-        insertaDetalleContable($d, $d->id);
+        if((int)$d->iddocliquida > 0){
+            insertaDetalleContableInverso($d->iddocliquida, $d->id);
+        }else{
+            insertaDetalleContable($d, $d->id);
+        }
         //Actualización de pago de OT, en caso de que tenga OT
         if((int)$d->iddetpresup > 0 && (int)$d->iddetpagopresup > 0){
             $query = "UPDATE detpagopresup SET pagado = 1, origen = 1, idorigen = $d->id WHERE id = $d->iddetpagopresup";

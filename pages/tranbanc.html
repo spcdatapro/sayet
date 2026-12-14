@@ -60,22 +60,24 @@
                                         ng-model="laTran.esnegociable" ng-true-value="1" ng-false-value="0" />
                                 </div>
                             </div>
-                            <div class="col-md-3" ng-show="laTran.objTipotrans.abreviatura === 'R' || laTran.objTipotrans.abreviatura === 'B'">
+                            <div class="col-md-3"
+                                ng-show="['C', 'B', 'R', 'D'].indexOf(laTran.objTipotrans.abreviatura) > -1">
                                 <div class="form-group">
-                                    <label>Cheque al que se atar&aacute;</label>
-                                    <ui-select ng-model="laTran.iddocliquida" title="Seleccione un cheque..."
+                                    <label>Transacci&oacute;n bancaria relacionada:</label>
+                                    <ui-select ng-model="laTran.iddocliquida" title="Seleccione una transacción relacionada..."
                                         theme="bootstrap" autofocus="false" on-select="fillDataOnDocLiq($item, $model)">
-                                        <ui-select-match placeholder="Buscar cheque..." allow-clear="true">
+                                        <ui-select-match placeholder="Buscar transacción..." allow-clear="true">
                                             <span
                                                 ng-bind="($select.selected.tipotrans + ' ' + $select.selected.numero)"></span>
                                         </ui-select-match>
-                                        <ui-select-choices repeat="item.id as item in lstDocsLiq | filter:$select.search"
+                                        <ui-select-choices
+                                            repeat="item.id as item in (['R', 'D'].indexOf(laTran.objTipotrans.abreviatura) > -1 ? lstDocsLiq : lstDocsLiqEntrada) | filter:$select.search"
                                             group-by="'grupo'">
                                             <div
                                                 ng-bind-html="(item.tipotrans + ' ' + item.numero) | highlight: $select.search">
                                             </div>
                                         </ui-select-choices>
-                                        <ui-select-no-choice>No hay resultados...</ui-select-no-choice>
+                                        <ui-select-no-choice>No hay transacciones disponibles...</ui-select-no-choice>
                                     </ui-select>
                                 </div>
                             </div>

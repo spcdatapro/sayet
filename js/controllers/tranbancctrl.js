@@ -39,6 +39,7 @@
         //$scope.tipotrans = [{value: 'C', text: 'C'}, {value: 'D', text: 'D'}, {value: 'B', text: 'B'}, {value: 'R', text: 'R'}];
         $scope.tipotrans = [];
         $scope.lstndc = [];
+        $scope.lstDocsLiqEntrada = [];
         $scope.tipoCambioHoy = {};
         $scope.dtOptions = DTOptionsBuilder.newOptions().withPaginationType('full_numbers').withBootstrap().withOption('responsive', true);
         $scope.dtOptionsDetCont = DTOptionsBuilder.newOptions().withBootstrap()
@@ -197,10 +198,14 @@
                             $scope.lstchq = prepareTranBan(y);
                             $scope.fltrtran.tipotrans = 'B';
                             tranBancSrvc.lstTranFiltr($scope.fltrtran).then(function (ddb) {
-                            $scope.lstndd = prepareTranBan(ddb);
-                                $scope.lstDocsLiq = [].concat($scope.lstchq, $scope.lstndd);
-                                $scope.fltrtran.tipotrans = '';
-                                $scope.cargando = false;
+                                $scope.lstndd = prepareTranBan(ddb);
+                                $scope.fltrtran.tipotrans = 'D';
+                                tranBancSrvc.lstTranFiltr($scope.fltrtran).then(function (ddd) {
+                                    $scope.lstDocsLiq = [].concat($scope.lstchq, $scope.lstndd);
+                                    $scope.lstDocsLiqEntrada = [].concat($scope.lstndc, prepareTranBan(ddd));
+                                    $scope.fltrtran.tipotrans = '';
+                                    $scope.cargando = false;
+                                });
                             });    
                         });
                     });
@@ -266,6 +271,7 @@
                         $scope.laTran.numero = 0;
                         $scope.laTran.idproyecto = undefined;
                     }
+                    $scope.laTran.iddocliquida = undefined;
                 }
             }
         };
@@ -325,13 +331,20 @@
         $scope.fillDataOnDocLiq = function (item, model) {
             var tmpObjBene = $filter('filter')($scope.beneficiarios, { id: item.idbeneficiario, dedonde: item.origenbene }, true);
             $scope.laTran.objBeneficiario = tmpObjBene.length > 0 ? tmpObjBene[0] : undefined;
-            $scope.laTran.beneficiario = 'Reingreso (' + item.beneficiario + ')';
             $scope.laTran.monto = item.monto;
-            $scope.laTran.concepto = 'Reingreso de cheque numero ' + item.numero + ' del proveedor ' + item.beneficiario;
-            $scope.laTran.numero = item.numero;
             $scope.laTran.iddetpresup = item.iddetpresup;
             $scope.laTran.tipocambio = item.tipocambio;
-            $scope.laTran.anticipo = 1;
+            if (['R', 'D'].indexOf($scope.laTran.objTipotrans.abreviatura) > -1) {
+                $scope.laTran.beneficiario = 'Reingreso (' + item.beneficiario + ')';
+                $scope.laTran.concepto = 'Reingreso de cheque numero ' + item.numero + ' del proveedor ' + item.beneficiario;
+                $scope.laTran.numero = item.numero;
+                $scope.laTran.anticipo = 1;
+            } else {
+                $scope.laTran.beneficiario = item.beneficiario;
+                $scope.laTran.concepto = 'Reversión de ' + item.tipotrans + ' número ' + item.numero + ' de ' + item.beneficiario;
+                $scope.laTran.iddetpagopresup = item.iddetpagopresup;
+                $scope.laTran.anticipo = item.anticipo;
+            }
             // console.log(item);
         };
 
