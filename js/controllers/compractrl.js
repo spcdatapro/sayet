@@ -1165,7 +1165,7 @@
                     const url = compra.url.trim() + compra.firmaelectronica.trim();
                     $window.open(url, '_blank');
                 } else {
-                    // reporte interno...
+                    jsReportSrvc.getPDFReport('ByH91yTeXg', { idcompra: compra.id }).then(pdf => $window.open(pdf));
                 }
             }
         }]);
