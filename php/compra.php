@@ -1578,7 +1578,7 @@ $app->get('/compras_pendientes/:idempresa', function ($idempresa) {
     return;
 });
 
-$app->get('/print_factura/:idcompra', function ($idocmpra) {
+$app->get('/print_factura/:idcompra', function ($idcompra) {
     $db = new dbcpm;
 
     $query = "SELECT 
