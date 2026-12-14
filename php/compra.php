@@ -1591,7 +1591,7 @@ $app->get('/print_factura/:idcompra', function ($idcompra) {
             a.firmaelectronica AS firma,
             a.serie,
             a.documento AS numero,
-            a.fechafactura,
+            DATE_FORMAT(a.fechafactura, '%d/%m/%Y') AS fecha,
             d.codgface AS moneda,
             e.desctipocompra AS tipo,
             a.conceptomayor AS concepto,
