@@ -1602,7 +1602,7 @@ $app->get('/print_factura/:idcompra', function ($idcompra) {
             a.totfact AS total,
             a.subtotal,
             a.iva,
-            d.simbolo AS simbolo,
+            d.simbolo AS simbolo
         FROM
             compra a
                 INNER JOIN
