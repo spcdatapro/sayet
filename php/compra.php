@@ -1613,7 +1613,7 @@ $app->get('/print_factura/:idcompra', function ($idcompra) {
             tipofactura f ON a.idtipofactura = f.id
         WHERE
             a.id = $idcompra";
-    $compra = $db->getQuery($query);
+    $compra = $db->getQuery($query)[0];
     print json_encode($compra);
 });
 
