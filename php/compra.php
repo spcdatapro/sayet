@@ -1601,7 +1601,8 @@ $app->get('/print_factura/:idcompra', function ($idcompra) {
             f.desctipofact AS factura,
             a.totfact AS total,
             a.subtotal,
-            a.iva
+            a.iva,
+            d.simbolo AS simbolo,
         FROM
             compra a
                 INNER JOIN
