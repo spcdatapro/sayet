@@ -36,18 +36,19 @@ $app->post('/lstcomprasfltr', function(){
     $query.= "a.fechafactura, a.idtipocompra, c.desctipocompra, a.conceptomayor, a.creditofiscal, a.extraordinario, a.fechapago, a.ordentrabajo, ";
     $query.= "a.totfact, a.noafecto, a.subtotal, a.iva, IF(ISNULL(e.cantpagos), 0, e.cantpagos) AS cantpagos, a.idmoneda, a.tipocambio, f.simbolo AS moneda, ";
     $query.= "a.idtipofactura, g.desctipofact AS tipofactura, a.isr, a.idtipocombustible, h.descripcion AS tipocombustible, a.galones, a.idp, ";
-    $query.= "a.noformisr, a.noaccisr, a.fecpagoformisr, a.mesisr, a.anioisr, g.siglas, a.idproyecto, a.idunidad, a.nombrerecibo ";
-    $query.= "FROM compra a INNER JOIN proveedor b ON b.id = a.idproveedor INNER JOIN tipocompra c ON c.id = a.idtipocompra ";
+    $query.= "a.noformisr, a.noaccisr, a.fecpagoformisr, a.mesisr, a.anioisr, g.siglas, a.idproyecto, a.idunidad, a.nombrerecibo, a.pendiente, ";
+    $query.= "a.firmaelectronica, i.url, a.carga ";
+    $query.= "FROM compra a INNER JOIN proveedor b ON b.id = a.idproveedor LEFT JOIN tipocompra c ON c.id = a.idtipocompra ";
     $query.= "INNER JOIN empresa d ON d.id = a.idempresa LEFT JOIN ( SELECT a.idcompra, COUNT(a.idtranban) AS cantpagos	";
     $query.= "FROM detpagocompra a INNER JOIN tranban b ON b.id = a.idtranban INNER JOIN banco c ON c.id = b.idbanco ";
     $query.= "INNER JOIN tipomovtranban d ON d.abreviatura = b.tipotrans INNER JOIN moneda e ON e.id = c.idmoneda ";
     $query.= "GROUP BY a.idcompra) e ON a.id = e.idcompra LEFT JOIN moneda f ON f.id = a.idmoneda LEFT JOIN tipofactura g ON g.id = a.idtipofactura ";
-    $query.= "LEFT JOIN tipocombustible h ON h.id = a.idtipocombustible ";
+    $query.= "LEFT JOIN tipocombustible h ON h.id = a.idtipocombustible LEFT JOIN certificador_fel i ON i.id = a.idcertificador ";
     $query.= "WHERE a.idempresa = ".$d->idempresa." AND a.idreembolso = 0 ";
     $query.= $d->fdelstr != '' ? "AND a.fechafactura >= '$d->fdelstr' " : "" ;
     $query.= $d->falstr != '' ? "AND a.fechafactura <= '$d->falstr' " : "" ;
     $query.= (int)$d->idot == 0 ? '' : "AND a.ordentrabajo = $d->idot ";
-    $query.= "ORDER BY a.fechapago, b.nombre";
+    $query.= "ORDER BY a.pendiente DESC, a.fechapago, b.nombre";
     // print $query;
     print $db->doSelectASJson($query);
 });
@@ -63,8 +64,8 @@ $app->get('/getcompra/:idcompra(/:idot)', function($idcompra, $idot = 0){
     $query.= "a.noformisr, a.noaccisr, a.fecpagoformisr, a.mesisr, a.anioisr, g.siglas, a.idproyecto, a.idunidad, a.nombrerecibo, a.alcontado, ";
     $query.= "i.idservicio, i.preciouni, i.lecturaini, i.lecturafin, i.fechafin, i.fechaini, a.retiva, j.idformiva, ";
     $query.= "j.idcompra AS idcompraiva, j.noform AS noformiva, j.noacceso AS noaccesoiva, j.fecha AS fechaiva, j.mes AS formmesiva, j.anio AS anioiva, ";
-    $query.= "a.idusuario, a.ultusuario ";
-    $query.= "FROM compra a INNER JOIN proveedor b ON b.id = a.idproveedor INNER JOIN tipocompra c ON c.id = a.idtipocompra ";
+    $query.= "a.idusuario, a.ultusuario, a.pendiente ";
+    $query.= "FROM compra a INNER JOIN proveedor b ON b.id = a.idproveedor LEFT JOIN tipocompra c ON c.id = a.idtipocompra ";
     $query.= "INNER JOIN empresa d ON d.id = a.idempresa LEFT JOIN moneda f ON f.id = a.idmoneda LEFT JOIN tipofactura g ON g.id = a.idtipofactura ";
     $query.= "LEFT JOIN tipocombustible h ON h.id = a.idtipocombustible LEFT JOIN compserv i ON i.idcompra = a.id ";
     $query.= "LEFT JOIN formiva j ON j.idcompra = a.id ";
@@ -497,7 +498,7 @@ $app->post('/u', function(){
     $query.= "totfact = ".$d->totfact.", noafecto = ".$d->noafecto.", subtotal = ".$d->subtotal.", iva = ".$d->iva.", ";
     $query.= "idmoneda = ".$d->idmoneda.", tipocambio = ".$d->tipocambio.", idtipofactura = ".$d->idtipofactura.", isr = ".$d->isr.", ";
     $query.= "idtipocombustible = ".$d->idtipocombustible.", galones = ".$d->galones.", idp = ".$d->idp.", idproyecto = $d->idproyecto, idunidad = $d->idunidad, ";
-    $query.= "nombrerecibo = $d->nombrerecibo, alcontado = $d->alcontado, retiva = $d->retIva, ultusuario = $d->idusuario ";
+    $query.= "nombrerecibo = $d->nombrerecibo, alcontado = $d->alcontado, retiva = $d->retIva, ultusuario = $d->idusuario, pendiente = 0 ";
     $query.= "WHERE id = ".$d->id;
     $db->doQuery($query);
 
@@ -1212,6 +1213,184 @@ $app->get('/uriva/:idcompra/:monto/:idempresa/:suma/:tc', function ($idcompra, $
     print json_encode(['tipo' => 'success', 'mensaje' => 'Se ha modificado correctamente.']);
 });
 
+function compraDesdeXmlFel($xml, $idempresa, $usuario)
+{
+    $documento = new DOMDocument();
+    $libxmlAnterior = libxml_use_internal_errors(true);
+    $xmlValido = $documento->loadXML($xml, LIBXML_NONET);
+    $erroresXml = libxml_get_errors();
+    libxml_clear_errors();
+    libxml_use_internal_errors($libxmlAnterior);
+
+    if (!$xmlValido || count($erroresXml) > 0) {
+        return ['exito' => false, 'mensaje' => 'El archivo no contiene un XML válido.'];
+    }
+
+    $xpath = new DOMXPath($documento);
+    $buscar = function ($consulta) use ($xpath) {
+        $nodos = $xpath->query($consulta);
+        return $nodos && $nodos->length > 0 ? $nodos->item(0) : null;
+    };
+
+    $datosGenerales = $buscar('//*[local-name()="DatosGenerales"]');
+    $emisor = $buscar('//*[local-name()="Emisor"]');
+    $autorizacion = $buscar('//*[local-name()="NumeroAutorizacion"]');
+    $granTotal = $buscar('//*[local-name()="Totales"]/*[local-name()="GranTotal"]');
+
+    if (!$datosGenerales || !$emisor || !$autorizacion || !$granTotal) {
+        return ['exito' => false, 'mensaje' => 'El XML no contiene los datos de una factura FEL.'];
+    }
+
+    $fechaOriginal = $datosGenerales->getAttribute('FechaHoraEmision');
+    try {
+        $fecha = (new DateTime($fechaOriginal))->format('Y-m-d');
+    } catch (Exception $e) {
+        return ['exito' => false, 'mensaje' => 'El XML contiene una fecha de emisión inválida.'];
+    }
+
+    $iva = 0;
+    $totalesIva = $xpath->query('//*[local-name()="Totales"]//*[local-name()="TotalImpuesto"][@NombreCorto="IVA"]');
+    if ($totalesIva) {
+        foreach ($totalesIva as $totalIva) {
+            $iva += (float)$totalIva->getAttribute('TotalMontoImpuesto');
+        }
+    }
+
+    if ($iva == 0) {
+        $impuestos = $xpath->query('//*[local-name()="Items"]//*[local-name()="Impuesto"]');
+        if ($impuestos) {
+            foreach ($impuestos as $impuesto) {
+                $nombreImpuesto = $xpath->query('./*[local-name()="NombreCorto"]', $impuesto);
+                $montoImpuesto = $xpath->query('./*[local-name()="MontoImpuesto"]', $impuesto);
+                if ($nombreImpuesto && $nombreImpuesto->length > 0 &&
+                    $nombreImpuesto->item(0)->textContent === 'IVA' &&
+                    $montoImpuesto && $montoImpuesto->length > 0) {
+                    $iva += (float)$montoImpuesto->item(0)->textContent;
+                }
+            }
+        }
+    }
+
+    $descripcion = '';
+    $generales = $xpath->query('//*[local-name()="Items"]/*[local-name()="Item"]/*[local-name()="Descripcion"]');
+
+    if ($generales && $generales->length > 0) {
+        $descripcion = trim($generales->item(0)->textContent);
+    }
+
+    $nitcertificador = 0;
+    $certificacion = $xpath->query('//*[local-name()="Certificacion"]/*[local-name()="NITCertificador"]');
+
+    if ($certificacion && $certificacion->length > 0) {
+        $nitcertificador = $certificacion->item(0)->textContent;
+    }
+
+    $total = trim($granTotal->textContent);
+    $compra = (object)[
+        'idempresa' => (int)$idempresa,
+        'fecha' => $fecha,
+        'tipofactura' => $datosGenerales->getAttribute('Tipo'),
+        'serie' => $autorizacion->getAttribute('Serie'),
+        'numero' => $autorizacion->getAttribute('Numero'),
+        'nit' => $emisor->getAttribute('NITEmisor'),
+        'nombre' => $emisor->getAttribute('NombreEmisor'),
+        'moneda' => $datosGenerales->getAttribute('CodigoMoneda'),
+        'tipocompra' => $datosGenerales->getAttribute('BienOServicio'),
+        'descripcion' => $descripcion,
+        'total' => $total,
+        'iva' => $iva,
+        'anulado' => false,
+        'idp' => 0,
+        'tasa_municipal' => 0,
+        'usuario' => (int)$usuario,
+        'firma' => trim($autorizacion->textContent),
+        'nitcertificador' => $nitcertificador,
+    ];
+
+    if ($compra->idempresa <= 0 || $compra->usuario <= 0 ||
+        $compra->serie === '' || $compra->numero === '' || $compra->nit === '' ||
+        $compra->tipofactura === '' || $compra->moneda === '' || !is_numeric($total)) {
+        return ['exito' => false, 'mensaje' => 'El XML no contiene todos los datos requeridos para registrar la compra.'];
+    }
+
+    return ['exito' => true, 'compra' => $compra];
+}
+
+$app->post('/compras_masivas', function () {
+    date_default_timezone_set("America/Guatemala");
+    $d = json_decode(file_get_contents('php://input'));
+    $db = new dbcpm();
+    $compras = [];
+    $ya_existen = [];
+    $con_problemas = [];
+    $insertadas = [];
+    $archivos = [];
+    $idempresa = 0;
+    $usuario = 0;
+
+    if (is_object($d) && isset($d->archivos)) {
+        $archivos = is_array($d->archivos) ? $d->archivos : [$d->archivos];
+        $idempresa = isset($d->idempresa) ? $d->idempresa : 0;
+        $usuario = isset($d->usuario) ? $d->usuario : 0;
+    } elseif (is_array($d) && isset($d[0]->content)) {
+        $archivos = $d;
+    } elseif (is_array($d)) {
+        $compras = $d;
+    }
+
+    foreach ($archivos as $archivo) {
+        $nombreArchivo = isset($archivo->name) ? $archivo->name : 'archivo seleccionado';
+        $contenido = isset($archivo->content) ? $archivo->content : '';
+        $resultado = compraDesdeXmlFel($contenido, $idempresa, $usuario);
+
+        if (!$resultado['exito']) {
+            $con_problemas[] = [
+                'archivo' => $nombreArchivo,
+                'problema' => $resultado['mensaje']
+            ];
+            continue;
+        }
+
+        $compras[] = $resultado['compra'];
+    }
+
+    $total = count($compras) + count($con_problemas);
+
+    foreach ($compras as $compra) {
+        $compra->ingreso = date("Y-m-d");
+        $compra->mes = date("m");
+
+        if (!$compra->anulado) {
+            $existe = $db->getOneField("SELECT id FROM compra WHERE serie = '$compra->serie' AND documento = '$compra->numero' AND idempresa = $compra->idempresa") > 0;
+            $periodo = $db->getOneField("SELECT abierto FROM periodocontable WHERE '$compra->ingreso' BETWEEN del AND al") > 0;
+
+            if ($existe) {
+                $ya_existen[] = ['serie' => $compra->serie, 'documento' => $compra->numero];
+                continue;
+            }
+
+            if (!$periodo) {
+                $con_problemas[] = ['serie' => $compra->serie, 'documento' => $compra->numero, 'problema' => 'Periodo contable cerrado', 'fecha' => $compra->ingreso];
+                continue;
+            }
+
+            $insertada = insertarCompra($db, $compra);
+            if (!$insertada['exito']) {
+                $con_problemas[] = ['serie' => $compra->serie, 'documento' => $compra->numero, 'problema' => $insertada['mensaje']];
+            } else {
+                $insertadas[] = ['serie' => $compra->serie, 'documento' => $compra->numero];
+            }
+        }
+    }
+
+    print json_encode([
+        'ya_existen' => $ya_existen,
+        'insertadas' => $insertadas,
+        'con_problemas' => $con_problemas,
+        'total' => $total
+    ]);
+});
+
 function insertarBitacora ($db, $idorigen, $origen, $idusuario, $movimiento, $antes = null) {
     if ($idorigen == 0 || $origen == 0 || $idusuario == 0 || $movimiento == '') {
         return;
@@ -1225,5 +1404,217 @@ function insertarBitacora ($db, $idorigen, $origen, $idusuario, $movimiento, $an
     . ($antes ? "'" . json_encode($antes) . "'" : 'NULL') . ", " . ($despues !== null ? "'" . json_encode($despues) . "'" : 'NULL') . ")";
     $db->doQuery($query);
 }
+
+function insertarCompra ($db, $c) {
+    // primero traer todos los id para para insertar
+    // tipo de factura
+    $c->idtipofactura = $db->getOneField("SELECT id FROM tipofactura WHERE siglasfel = '$c->tipofactura'");
+
+    if (!isset($c->idtipofactura) || $c->idtipofactura == 0) {
+        return ['exito' => false, 'mensaje' => "No se encontró el tipo de factura con siglas FEL: $c->tipofactura."];
+    }
+
+    // proveedor 
+    // agergar guion por si asi esta ingresado en el sistema
+    $c->posible_nit = substr($c->nit, 0, -1) . '-' . substr($c->nit, -1);
+    $c->idproveedor = $db->getOneField("SELECT id FROM proveedor WHERE nit = '$c->posible_nit' OR nit = '$c->nit'");
+
+    if (!isset($c->idproveedor) || $c->idproveedor == 0) {
+        return ['exito' => false, 'mensaje' => "No se encontró el proveedor con NIT: $c->nit ($c->nombre)."];
+    }
+
+    $c->concepto = $c->descripcion;
+
+    if ($c->descripcion == NULL || $c->descripcion == '') {
+        $c->concepto = $db->getOneField("SELECT concepto FROM proveedor WHERE id = $c->idproveedor");
+
+        if ($c->concepto == '' || $c->concepto == NULL) {
+            $c->concepto = 'IGRESO AUTOMATICO';
+        }
+    }
+
+    // moneda 
+    $c->idmoneda = $db->getOneField("SELECT id FROM moneda WHERE codgface = '$c->moneda'");
+
+    if (!isset($c->idmoneda) || $c->idmoneda == 0) {
+        return ['exito' => false, 'mensaje' => "No se encontró la moneda con código GFACE: $c->moneda."];
+    }
+
+    // tipocompra 
+    $c->idtipocompra = $c->tipocompra === 'B' ? 1 : 2; 
+
+    // subtotal 
+    $c->subtotal = $c->total - $c->iva;
+
+    // certificador para representarlo en la factura
+    $c->idcertificador = $db->getOneField("SELECT id FROM certificador_fel WHERE nit = '$c->nitcertificador'");
+
+    // falta desarrollo de impuestos
+    // ...
+
+    if ($c->idtipofactura > 0 && $c->idproveedor > 0 && $c->idmoneda > 0) {
+        $query = "INSERT INTO compra(serie, documento, fechafactura, fechaingreso, idtipofactura, idproveedor, idempresa, mesiva, conceptomayor, 
+        totfact, subtotal, iva, pendiente, idusuario, idtipocompra, carga, firmaelectronica, idcertificador) 
+        VALUES ('$c->serie', '$c->numero', '$c->fecha', '$c->ingreso', $c->idtipofactura, $c->idproveedor, $c->idempresa, $c->mes, '$c->concepto', 
+        $c->total, $c->subtotal, $c->iva, 1, $c->usuario, $c->idtipocompra, 1, '$c->firma', $c->idcertificador)";
+        $db->doQuery($query);
+        $lastid = $db->getLastId();
+        $c->id = $lastid;
+        return ['exito' => true, 'mensaje' => "Compra insertada correctamente.", 'id' => $lastid, 'compra' => $c];
+    }
+}
+
+function insertarDetalleContableMasivo ($db, $c) {
+    $idcuentas = [];
+    $haber = [];
+    $debe = [];
+    $cuentas_proveedor = [];
+
+    // para sbaer cuantos insertar
+    $cntDetalles = 0;
+
+    // para saber que cuentas traer
+    $tipo = 0;
+
+    // cunetas contables generales 
+    $cnt_proveedores = (int)$db->getOneField("SELECT idcuentac FROM detcontempresa WHERE idempresa = $c->idempresa AND idtipoconfig = 3");
+
+    if (!$cnt_proveedores || $cnt_proveedores == 0) {
+        return ['exito' => false, 'mensaje' => "Detalle incompleto."];
+    } 
+
+    $cnt_proveedor = $db->getQuery("SELECT a.idcuentac FROM detcontprov a INNER JOIN cuentac b ON a.idcuentac = b.id WHERE a.idproveedor = $c->idproveedor AND b.idempresa = $c->idempresa");
+
+    if (!$cnt_proveedor || $cnt_proveedor == 0 || count($cnt_proveedor) > 0) {
+        return ['exito' => false, 'mensaje' => "Detalle incompleto."];
+    } 
+
+    if (count($cnt_proveedor) > 1) {
+        $mensaje = "Proveedor con varias cuentas, seleccionar una.";
+        $cuentas_proveedor = $cnt_proveedor;
+    }
+
+    // validar si trae iva
+    if ($c->iva > 0) { 
+        $cntDetalles = 3;
+        $tipo = 2;
+
+        // traer cuenta necesaria
+        $cnt_iva = $db->getOneField("SELECT idcuentac FROM detcontempresa WHERE idempresa = $c->idempresa AND idtipoconfig = 2");
+
+    } else {
+        $cntDetalles = 2;
+        $tipo = 1;
+    }
+    // desarrollar para mas impuestos
+    // ...
+
+    switch ($tipo) {
+        case 1:
+            array_push($idcuentas, $cnt_proveedor[0]->idcuentac, $cnt_proveedores);
+            array_push($debe, $c->subtotal, 0.00);
+            array_push($haber, 0.00, $c->total);
+            break;
+        case 2:
+            array_push($idcuentas, $cnt_proveedor[0]->idcuentac, $cnt_iva, $cnt_proveedores);
+            array_push($debe, $c->subtotal, $c->iva, 0.00);
+            array_push($haber, 0.00, 0.00, $c->total);
+            break;
+    }
+
+    for ($i = 0; $i < $cntDetalles; $i++) {
+        $cuenta = $cuentas[$i];
+        $debe = $debes[$i];
+        $haber = $haberes[$i];
+
+        $query = "INSERT INTO detallecontable (origen, idorigen, idcuenta, debe, haber, conceptomayor, activada)
+                    VALUES (2, $c->id, $cuenta, $debe, $haber, '$c->concepto', 1)";
+        $db->doQuery($query);
+
+        if (!($db->getLastId() > 0)) {
+            return ['exito' => false, 'mensaje' => "Detalle incompleto."];
+        }
+    }
+
+    if (count($cuentas_proveedor) > 0) {
+        return ['exito' => true, 'mensaje' => $mensaje, 'cuentas' => $cuentas_proveedor];
+    } else {
+        return ['exito' => true, 'mensaje' => "Detalle insertado con exito."];
+    }
+}
+
+$app->get('/compras_pendientes/:idempresa', function ($idempresa) {
+    $db = new dbcpm;
+
+    $query = "SELECT 
+                a.id,
+                a.idempresa,
+                a.idtipofactura,
+                a.idproveedor,
+                b.nit,
+                b.nombre AS proveedor,
+                a.serie,
+                a.documento,
+                a.fechaingreso,
+                a.mesiva,
+                a.fechafactura,
+                a.idtipocompra,
+                totfact,
+                a.subtotal,
+                a.iva,
+                a.conceptomayor,
+                a.idmoneda,
+                a.tipocambio
+            FROM
+                compra a
+                    INNER JOIN
+                proveedor b ON a.idproveedor = b.id
+            WHERE
+                a.carga = 1 AND pendiente = 1
+                    AND a.idempresa = $idempresa";
+    $compras = $db->getQuery($query);
+
+    print json_encode($compras);
+    return;
+});
+
+$app->get('/print_factura/:idcompra', function ($idocmpra) {
+    $db = new dbcpm;
+
+    $query = "SELECT 
+            a.id,
+            b.nombre AS proveedor,
+            b.nit,
+            b.direccion,
+            c.nit AS nit_empresa,
+            c.nomempresa AS empresa,
+            a.firmaelectronica AS firma,
+            a.serie,
+            a.documento AS numero,
+            a.fechafactura,
+            d.codgface AS moneda,
+            e.desctipocompra AS tipo,
+            a.conceptomayor AS concepto,
+            f.desctipofact AS factura,
+            a.totfact AS total,
+            a.subtotal,
+            a.iva
+        FROM
+            compra a
+                INNER JOIN
+            proveedor b ON a.idproveedor = b.id
+                INNER JOIN
+            empresa c ON a.idempresa = c.id
+                INNER JOIN
+            moneda d ON a.idmoneda = d.id
+                INNER JOIN
+            tipocompra e ON a.idtipocompra = e.id
+                INNER JOIN
+            tipofactura f ON a.idtipofactura = f.id
+        WHERE
+            a.id = $idcompra";
+    $compra = $db->getQuery($query);
+    print json_encode($compra);
+});
 
 $app->run();

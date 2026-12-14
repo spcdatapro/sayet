@@ -372,6 +372,27 @@
                         class="badge" style="color: white">{{comprastr}}</span>
                 </div>
                 <div class="panel-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label">Compra:</label>
+                                <ui-select title="Seleccione una compra..." ng-model="compra_pendiente"
+                                    theme="bootstrap" autofocus="false" on-select="fillCompra($item)">
+                                    <ui-select-match placeholder="Buscar compra..." allow-clear="true">
+                                        <span ng-bind="$select.selected.documento"></span>
+                                    </ui-select-match>
+                                    <ui-select-choices repeat="item.id as item in compras_pendientes | filter:$select.search">
+                                        <div ng-bind-html="item.documento | highlight: $select.search"></div>
+                                        <small>
+                                            <strong>Proveedor:</strong>&nbsp;<span
+                                                ng-bind-html="item.proveedor | highlight: $select.search"></span>
+                                        </small>
+                                    </ui-select-choices>
+                                    <ui-select-no-choice>No hay compras, favor ingresarla manual</ui-select-no-choice>
+                                </ui-select>
+                            </div>
+                        </div>
+                    </div>
                     <form name="frmCompra" id="frmCompra" ng-submit="frmCompra.$valid && addCompra(compra)" novalidate>
                         <div class="row">
                             <div class="col-md-2">
@@ -417,14 +438,14 @@
                                     <label for="txtSerie">Serie:</label>
                                     <input name="txtSerie" id="txtSerie" type="text"
                                         class="form-control form-control-sm input-sm" ng-model="compra.serie"
-                                        maxlength="30" ng-disabled="+compra.objTipoFactura.id == 5" required />
+                                        maxlength="30" ng-disabled="+compra.objTipoFactura.id == 5 || preingresada" required />
                                 </div>
                             </div>
                             <div class="col-md-2">
                                 <div class="form-group"
                                     ng-class="{'has-error':frmCompra.txtDoc.$invalid && !frmCompra.txtDoc.$pristine}">
                                     <label for="txtDoc">Documento:</label>
-                                    <input name="txtDoc" id="txtDoc" type="number"
+                                    <input name="txtDoc" id="txtDoc" type="number" ng-disabled="preingresada"
                                         class="form-control form-control-sm input-sm" ng-model="compra.documento"
                                         min="1" ng-change="ingresoDocumento()" required />
                                 </div>
@@ -494,7 +515,7 @@
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="form-group required"
-                                    ng-class="{'has-error':frmCompra.selProy.$invalid && !frmCompra.selProy.$pristine}">
+                                    ng-class="{'has-error': preingresada && !compra.idproyecto}">
                                     <label class="control-label">Proyecto:</label>
                                     <ui-select ng-model="compra.idproyecto" title="Seleccione un proyecto..."
                                         theme="bootstrap" autofocus="false" ng-required="true"
@@ -526,7 +547,7 @@
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group"
-                                    ng-class="{'has-error':frmCompra.selIdSubTipoGast.$invalid && !frmCompra.selIdSubTipoGast.$pristine}">
+                                    ng-class="{'has-error': preingresada && !compra.idsubtipogasto}">
                                     <label for="selIdSubTipoGast" class="control-label">Sub-tipo de gasto:</label>
                                     <ui-select id="selIdSubTipoGast" name="selIdSubTipoGast"
                                         ng-model="compra.idsubtipogasto" title="Seleccione un sub-tipo de gasto..."
@@ -555,7 +576,7 @@
                                     <input name="txtTot" id="txtTot" type="text" class="form-control input-sm"
                                         ng-model="compra.totfact" fcsa-number="{ min:0, maxDecimals:2 }"
                                         ng-change="calcIVA(compra); calcISR()"
-                                        ng-disabled="!(compra.objTipoFactura != null && compra.objTipoFactura != undefined)"
+                                        ng-disabled="!(compra.objTipoFactura != null && compra.objTipoFactura != undefined) || preingresada"
                                         required />
                                 </div>
                             </div>
@@ -674,23 +695,28 @@
                                         <span class="glyphicon glyphicon-floppy-save"></span>
                                     </button>
                                     <button type="button" class="btn btn-primary"
-                                        ng-disabled="frmCompra.$invalid || (!permiso.m && !mismo) || periodoCerrado || (reembolso.aprobar == 1 && reembolso.estatus_aprobacion != 1 && !permiso.m)"
+                                        ng-disabled="frmCompra.$invalid || (!permiso.m && !mismo && !preingresada) || periodoCerrado || (reembolso.aprobar == 1 && reembolso.estatus_aprobacion != 1 && !permiso.m)"
                                         ng-show="compra.id > 0" ng-click="updCompra(compra)">
                                         <span class="glyphicon glyphicon-floppy-save"></span>
                                     </button>
                                     <button type="button" class="btn btn-primary"
                                         ng-disabled="frmCompra.$invalid || +compra.revisada == 1 || periodoCerrado"
-                                        ng-show="compra.id > 0 && permiso.m" ng-click="revisada(compra)">
+                                        ng-show="compra.id > 0 && permiso.m && !preingresada" ng-click="revisada(compra)">
                                         <span class="glyphicon glyphicon-ok"></span>&nbsp;Revisada
                                     </button>
                                     <button type="button" class="btn btn-danger" ng-disabled="periodoCerrado"
-                                        ng-show="compra.id > 0 && permiso.e" ng-click="delCompra(compra)">
+                                        ng-show="compra.id > 0 && permiso.e && !preingresada" ng-click="delCompra(compra)">
                                         <span class="glyphicon glyphicon-trash"></span>
                                     </button>
                                     <button type="button" class="btn btn-primary"
-                                        ng-disabled="!permiso.c || periodoCerrado" ng-show="compra.id > 0"
+                                        ng-disabled="!permiso.c || periodoCerrado" ng-show="compra.id > 0 && !preingresada"
                                         ng-click="resetCompra()">
                                         <span class="glyphicon glyphicon-plus"></span>
+                                    </button>
+                                    <button type="button" class="btn btn-warning"
+                                        ng-show="compra.id > 0 && preingresada"
+                                        ng-click="fillCompra()">
+                                        <span class="glyphicon glyphicon glyphicon-remove-sign"></span>
                                     </button>
                                 </div>
                             </div>

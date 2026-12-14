@@ -47,6 +47,7 @@
             $scope.servicios = [];
             $scope.dtOptions = DTOptionsBuilder.newOptions().withPaginationType('full_numbers').withBootstrap().withOption('responsive', true).withOption('fnRowCallback', rowCallback);
             $scope.usuario = undefined;
+            $scope.procesandoCompras = false;
             $scope.creador = undefined;
             $scope.ultimo_usuario = undefined;
             $scope.laCompra.retiva_manual = 0;
@@ -495,7 +496,9 @@
                         $scope.laCompra.objMoneda = $filter('getById')($scope.monedas, $scope.laCompra.idmoneda);
                         $scope.laCompra.objTipoFactura = $filter('getById')($scope.lsttiposfact, $scope.laCompra.idtipofactura);
                         $scope.laCompra.objTipoCombustible = $filter('getById')($scope.combustibles, $scope.laCompra.idtipocombustible);
-                        tipoCompraSrvc.getTipoCompra($scope.laCompra.idtipocompra).then(function (tc) { $scope.laCompra.objTipoCompra = tc[0]; });
+                        if ($scope.laCompra.idtipocompra > 0) {
+                            tipoCompraSrvc.getTipoCompra($scope.laCompra.idtipocompra).then(function (tc) { $scope.laCompra.objTipoCompra = tc[0]; });
+                        }
                         $scope.editando = true;
                         cuentacSrvc.getByTipo($scope.laCompra.idempresa, 0).then(function (d) { $scope.lasCtasMov = d; });
                         $scope.loadUnidadesProyecto($scope.laCompra.idproyecto);
@@ -1074,39 +1077,94 @@
                 $('#modalISR').modal('hide');
             };
 
-            // carga masiva de compras CSV
+            // carga masiva de compras desde archivos XML
             $scope.showContent = $fileContent => {
-                $scope.content = $fileContent;
+                $scope.archivos = Array.isArray($fileContent)
+                    ? $fileContent
+                    : [{name: 'archivo seleccionado', content: $fileContent || ''}];
             };
 
             $scope.procesarCompras = () => {
-                const archivo = $scope.content;
-                const primeraLinea = archivo.trim().split("\n")[0];
+                if ($scope.procesandoCompras) return;
 
-                // revisamos si el archivo tiene el formato esperado (columnas separadas por "|")
-                if (primeraLinea.includes("|")) {
-                    // dividimos el contenido del archivo en líneas y procesamos cada línea
-                    let linea = archivo.split("\n");
-                    linea.forEach((ln, index) => {
-                        if (index > 0) {
-                            if (ln.trim() !== "") {
-                                // procesamos los datos de la línea "|"
-                                let datos = ln.replace('\r', '').replace('\n', '').trim().split('|');
-                                // armamos el objeto de compra para enivarlo a php
-                                let compra = {
-                                    idempresa: $scope.usuario.workingon, fecha: moment(moment(datos[0]).toDate()).format('YYYY-MM-DD'),
-                                    tipofactura: datos[2], serie: datos[3], documento: datos[4], nit: datos[8], nombre: datos[9], moneda: datos[17],
-                                    // tipocambio: pendiente de confirmar como trabajar
-                                    total: datos[18], iva: datos[19], anulado: datos[20] === 'No' ? false : true,  idp: datos[22], tasa_municipal: datos[27]
-                                };
-                            }
-                        }
-                    });
-                } else {
+                const archivos = $scope.archivos || [];
+
+                if (archivos.length === 0) {
                     toaster.pop({
                         type: 'error', title: 'Error en el archivo',
-                        body: 'El arvhivo no tiene el formato esperado. Asegúrese de que el archivo sea CSV y las columnas estén separadas por "|" (pipe).', timeout: 9000
+                        body: 'Seleccione una carpeta antes de procesar los archivos.', timeout: 9000
                     });
+                    return;
+                }
+
+                $scope.procesandoCompras = true;
+                $scope.progresoCompras = {
+                    procesados: 0,
+                    total: archivos.length,
+                    archivo: ''
+                };
+                const resultado = {
+                    insertadas: [],
+                    ya_existen: [],
+                    con_problemas: []
+                };
+
+                const procesarArchivo = indice => {
+                    if (indice >= archivos.length) return;
+
+                    const archivo = archivos[indice];
+                    $scope.progresoCompras.archivo = archivo.name || `Archivo ${indice + 1}`;
+
+                    return compraSrvc.comprasMasivas({
+                        archivos: [archivo],
+                        idempresa: $scope.usuario.workingon,
+                        usuario: $scope.usuario.uid
+                    }).then(d => {
+                        if (!d || !Array.isArray(d.insertadas) ||
+                            !Array.isArray(d.ya_existen) || !Array.isArray(d.con_problemas)) {
+                            resultado.con_problemas.push({
+                                archivo: $scope.progresoCompras.archivo,
+                                problema: 'El servidor devolvió un resultado inválido al procesar este archivo.'
+                            });
+                            return;
+                        }
+
+                        resultado.insertadas.push(...d.insertadas);
+                        resultado.ya_existen.push(...d.ya_existen);
+                        resultado.con_problemas.push(...d.con_problemas);
+                    }, () => {
+                        resultado.con_problemas.push({
+                            archivo: $scope.progresoCompras.archivo,
+                            problema: 'No fue posible procesar este archivo por un error de comunicación con el servidor.'
+                        });
+                    }).then(() => {
+                        $scope.progresoCompras.procesados = indice + 1;
+                        return procesarArchivo(indice + 1);
+                    });
+                };
+
+                procesarArchivo(0).then(() => {
+                    $uibModal.open({
+                        animation: true,
+                        templateUrl: 'modalResultadoComprasMasivas.html',
+                        controller: 'ModalResultadoComprasMasivasCtrl',
+                        size: 'lg',
+                        resolve: {
+                            resultado: () => resultado
+                        }
+                    });
+                }).finally(() => {
+                    $scope.procesandoCompras = false;
+                    $scope.progresoCompras = null;
+                });
+            }
+
+            $scope.printFactura = compra => {
+                if (compra.url && compra.url.trim() !== '') {
+                    const url = compra.url.trim() + compra.firmaelectronica.trim();
+                    $window.open(url, '_blank');
+                } else {
+                    // reporte interno...
                 }
             }
         }]);
@@ -1337,4 +1395,18 @@
         };
 
     }]);
+
+    compractrl.controller('ModalResultadoComprasMasivasCtrl', [
+        '$scope', '$uibModalInstance', 'resultado',
+        function ($scope, $uibModalInstance, resultado) {
+            $scope.resultado = resultado;
+            $scope.errorSeleccionado = null;
+
+            $scope.mostrarError = error => {
+                $scope.errorSeleccionado = $scope.errorSeleccionado === error ? null : error;
+            };
+
+            $scope.cerrar = () => $uibModalInstance.close();
+        }
+    ]);
 }());

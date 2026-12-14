@@ -45,7 +45,9 @@
             getComprasIVA: (fdel, fal, cuales, idempresa) => 
             comunFact.doGET(`${urlBase}/compiva/${fdel}/${fal}/${cuales}/${idempresa}`),
             modificarISR: (idcompra, monto, idempresa, suma, tc) => comunFact.doGET(`${urlBase}/uisr/${idcompra}/${monto}/${idempresa}/${suma}/${tc}`), 
-            modificarRIVA: (idcompra, monto, idempresa, suma, tc) => comunFact.doGET(`${urlBase}/uriva/${idcompra}/${monto}/${idempresa}/${suma}/${tc}`)
+            modificarRIVA: (idcompra, monto, idempresa, suma, tc) => comunFact.doGET(`${urlBase}/uriva/${idcompra}/${monto}/${idempresa}/${suma}/${tc}`),
+            comprasMasivas: obj => comunFact.doPOST(urlBase + '/compras_masivas', obj),
+            comprasPendientes: idempresa => comunFact.doGET(`${urlBase}/compras_pendientes/${idempresa}`)
         };
     }]);
 

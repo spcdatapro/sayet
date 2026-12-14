@@ -54,6 +54,8 @@
             $scope.creador_compra = undefined;
             $scope.ultimo_compra = undefined;
             var periodoIva = true;
+            $scope.compras_pendientes = [];
+            $scope.preingresada = false;
 
             function getReembolsoInicial() {
                 const idreembolso = localStorageSrvc.get('idreembolso');
@@ -118,6 +120,7 @@
                         // console.log($scope.permiso);
                         empresaSrvc.getEmpresa(parseInt(usrLogged.workingon)).then((d) => {
                             $scope.reembolso.idempresa = parseInt(d[0].id);
+                            compraSrvc.comprasPendientes(d[0].id).then(c => $scope.compras_pendientes = c);
                             $scope.dectc = parseInt(d[0].dectc);
                             if (!$scope.presupuesto.id) {
                                 $scope.resetReembolso();
@@ -826,6 +829,7 @@
             };
 
             $scope.updCompra = function (obj) {
+                $scope.preingresada = false;
                 obj.idtipofactura = parseInt(obj.objTipoFactura.id);
                 obj.fechaingresostr = moment(obj.fechaingreso).format('YYYY-MM-DD');
                 obj.fechafacturastr = moment(obj.fechafactura).format('YYYY-MM-DD');
@@ -1210,6 +1214,42 @@
                         body: d.mensaje, timeout: 9000
                     });
                 });
+            }
+
+            $scope.fillCompra = compra => {
+                if (compra) {
+                $scope.preingresada = true;
+
+                compra.objTipoFactura = $filter('getById')($scope.tiposfactura, compra.idtipofactura);
+                compra.objTipoCompra = $filter('getById')($scope.tiposcompra, 1);
+                compra.documento = +compra.documento;
+                compra.idproyecto = $scope.reembolso.idproyecto > 0 ? $scope.reembolso.idproyecto : null;
+                compra.fechaingreso = moment(compra.fechaingreso).toDate();
+                compra.fechafactura = moment(compra.fechafactura).toDate();
+                compra.mesiva = +compra.mesiva;
+                compra.totfact = +compra.totfact;
+                compra.subtotal = +compra.subtotal;
+                compra.iva = +compra.iva;
+                compra.idp = +0;
+                compra.noafecto = +0;
+                compra.retiva = +0;
+                compra.isr = +0;
+                compra.idreembolso = $scope.reembolso.id;
+                compra.galones = 0;
+
+                $scope.$broadcast('angucomplete-alt:changeInput', 'txtNit', { nit: compra.nit, proveedor: compra.proveedor });
+                $scope.compra = compra;
+
+                toaster.pop({type: 'info', title: 'Compra automatica', body: 'Favor revisar que los campos esten correctos y seleccionar proyecto y sub-tipo de gasto', timeout: 9000});
+                } else {
+                    $scope.preingresada = false;
+                    $scope.resetCompra();
+                    $scope.compra_pendiente = null;
+                    if ($scope.frmCompra) {
+                        $scope.frmCompra.$setPristine();
+                        $scope.frmCompra.$setUntouched();
+                    }
+                }
             }
         }]);
 

@@ -4,6 +4,10 @@
         font-weight: bold;
         color: black;
     }
+
+    .rojo {
+        background-color: #f8d7da !important;
+    }
 </style>
 
 <div class="container" ng-controller="compraCtrl">
@@ -17,7 +21,7 @@
         <li ng-show="editando">
             <a show-tab href="#divFrmDetContCompra" data-toggle="tab">DETALLE CONTABLE</a>
         </li>
-        <li ng-hide="true">
+        <li>
             <a show-tab href="#divCargaMasiva" data-toggle="tab">CARGA MASIVA</a>
         </li>
         <li ng-show="false">
@@ -160,12 +164,12 @@
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group required"
-                                    ng-class="{'has-error':frmCompra.selTipoCompra.$invalid && !frmCompra.selTipoCompra.$pristine}">
+                                    ng-class="{'has-error': !laCompra.idtipocompra && laCompra.pendiente > 0}">
                                     <label for="selTipoCompra" class="control-label"
                                         ng-hide="laCompra.objTipoFactura.id > 8">Tipo de compra:</label>
                                     <label for="selTipoCompra" class="control-label"
                                         ng-show="laCompra.objTipoFactura.id > 8">Tipo de nota:</label>
-                                    <select name="selTipoCompra" id="selTipoCompra" class="form-control"
+                                    <select name="selTipoCompra" id="selTipoCompra" class="form-control invalid"
                                         ng-model="laCompra.objTipoCompra"
                                         ng-options="obj.desctipocompra for obj in losTiposCompra track by obj.id"
                                         ng-change="calcular()" required>
@@ -219,7 +223,7 @@
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group required"
-                                    ng-class="{'has-error':frmCompra.selProy.$invalid && !frmCompra.selProy.$pristine}">
+                                    ng-class="{'has-error': !laCompra.idtipocompra && laCompra.pendiente > 0}">
                                     <label class="control-label">Proyecto:</label>
                                     <ui-select ng-model="laCompra.idproyecto" title="Seleccione un proyecto..."
                                         theme="bootstrap" autofocus="false" ng-required="true"
@@ -366,7 +370,7 @@
                             </div>
                             <div class="col-md-2">
                                 <div class="form-group required"
-                                    ng-class="{'has-error':frmCompra.txtFechaPago.$invalid && !frmCompra.txtFechaPago.$pristine}">
+                                    ng-class="{'has-error': laCompra.pendiente > 0}">
                                     <label for="txtFechaPago" class="control-label"
                                         ng-hide="laCompra.objTipoFactura.id > 8">Fecha de pago:</label>
                                     <label for="txtFechaPago" class="control-label"
@@ -604,10 +608,11 @@
                                     <th>Mon(TC)</th>
                                     <th>Total</th>
                                     <th>&nbsp;</th>
+                                    <th>&nbsp;</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr ng-repeat="lc in lasCompras | filter:lookFor" ng-click="getCompra(lc.id)">
+                                <tr ng-repeat="lc in lasCompras | filter:lookFor" ng-click="getCompra(lc.id)" ng-class="{'rojo': lc.pendiente > 0}">
                                     <td>{{lc.fechapago | date:'dd/MM/yyyy'}}</td>
                                     <td>{{lc.fechafactura | date:'dd/MM/yyyy'}}</td>
                                     <td>{{lc.nomproveedor}}</td>
@@ -615,6 +620,11 @@
                                     <td>{{lc.serie}}-{{lc.documento}}</td>
                                     <td>{{lc.moneda}}({{lc.tipocambio | number:dectc}})</td>
                                     <td style="text-align: right">{{lc.totfact | number:2}}</td>
+                                    <td>
+                                        <button class="btn btn-default" ng-click="printFactura(lc)" title="Imprimir factura" ng-show="lc.carga">
+                                            <i class="fa fa-file-pdf-o" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
                                     <td ng-class="{'factura-pagada': lc.cantpagos > 0}">
                                         <span class="glyphicon glyphicon-ok " ng-show="lc.cantpagos > 0"></span>
                                         <span ng-hide="lc.cantpagos > 0">&nbsp;</span>
@@ -913,25 +923,47 @@
             <div class="panel panel-default">
                 <div class="panel-heading">Carga masiva de compras</div>
                 <div class="panel-body">
-                    <h4>Seleccionar archivo:</h4>
+                    <h4>Seleccionar carpeta:</h4>
                     <div class="row">
                         <div class="col-md-6">
                             <input name="txtFile" id="txtFile" type="file" class="form-group"
-                                on-read-file="showContent($fileContent)" />
+                                webkitdirectory directory multiple
+                                on-read-file="showContent($fileContent)"
+                                onchange="var nombres = Array.prototype.map.call(this.files, function (archivo) { return archivo.name; }); var lista = document.getElementById('listaArchivosSeleccionados'); lista.textContent = nombres.join('\n'); document.getElementById('panelArchivosSeleccionados').hidden = nombres.length === 0;" />
                         </div>
                     </div>
-                    <div ng-if="content">
+                    <div id="panelArchivosSeleccionados" hidden>
                         <div class="row">
                             <div class="col-md-6">
-                                <h5>Contenido del archivo:</h5>
+                                <h5>Archivos seleccionados:</h5>
                             </div>
                             <div class="col-md-6">
-                                <button type="button" class="btn btn-sm btn-primary pull-right" ng-click="procesarCompras()" title="Procesar archivo">
-                                    <i class="fi fi-rr-process"></i> Procesar
+                                <button type="button" class="btn btn-sm btn-primary pull-right"
+                                    ng-click="procesarCompras()" ng-disabled="procesandoCompras"
+                                    title="{{procesandoCompras ? 'Procesando archivos' : 'Procesar archivos'}}">
+                                    <i ng-class="procesandoCompras ? 'fa fa-spinner fa-spin' : 'fi fi-rr-process'"
+                                        aria-hidden="true"></i>
+                                    {{procesandoCompras ? 'Procesando...' : 'Procesar'}}
                                 </button>
                             </div>
                         </div>
-                        <pre>{{ content }}</pre>
+                        <div ng-if="procesandoCompras && progresoCompras" role="status" aria-live="polite">
+                            <div class="text-info text-right">
+                                Archivos completados: {{progresoCompras.procesados}} de {{progresoCompras.total}}
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped active" role="progressbar"
+                                    aria-valuemin="0" aria-valuemax="{{progresoCompras.total}}"
+                                    aria-valuenow="{{progresoCompras.procesados}}"
+                                    ng-style="{width: (progresoCompras.procesados / progresoCompras.total * 100) + '%'}">
+                                    {{progresoCompras.procesados / progresoCompras.total * 100 | number:0}}%
+                                </div>
+                            </div>
+                            <div class="text-info text-right">
+                                Procesando: {{progresoCompras.archivo}}
+                            </div>
+                        </div>
+                        <pre id="listaArchivosSeleccionados"></pre>
                     </div>
                 </div>
             </div>
@@ -1378,5 +1410,79 @@
                 </div>
             </div>
         </div>
+        <script type="text/ng-template" id="modalResultadoComprasMasivas.html">
+            <div class="modal-header">
+                <button type="button" class="close" ng-click="cerrar()" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h3 class="modal-title">Resultado de carga masiva</h3>
+            </div>
+            <div class="modal-body">
+                <div class="row text-center">
+                    <div class="col-sm-4">
+                        <div class="alert alert-success">
+                            <strong>{{resultado.insertadas.length}}</strong><br>
+                            Compras cargadas
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="alert alert-info">
+                            <strong>{{resultado.ya_existen.length}}</strong><br>
+                            Ya existían
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="alert alert-danger">
+                            <strong>{{resultado.con_problemas.length}}</strong><br>
+                            Con error
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning"
+                    ng-if="!resultado.insertadas.length && !resultado.ya_existen.length && !resultado.con_problemas.length">
+                    No se encontraron compras válidas en los archivos seleccionados.
+                </div>
+
+                <div ng-if="resultado.con_problemas.length">
+                    <h4>Errores de procesamiento</h4>
+                    <div class="table-responsive">
+                        <table class="table table-condensed table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Archivo o factura</th>
+                                    <th>Detalle</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr ng-repeat="error in resultado.con_problemas track by $index">
+                                    <td>
+                                        <button type="button" class="btn btn-link btn-sm"
+                                            ng-click="mostrarError(error)">
+                                            <span ng-if="error.archivo">{{error.archivo}}</span>
+                                            <span ng-if="!error.archivo">Factura {{error.serie}}-{{error.documento}}</span>
+                                            <span class="glyphicon"
+                                                ng-class="{'glyphicon-chevron-down': errorSeleccionado !== error, 'glyphicon-chevron-up': errorSeleccionado === error}"></span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-link btn-sm"
+                                            ng-click="mostrarError(error)">
+                                            {{errorSeleccionado === error ? 'Ocultar error' : 'Ver error'}}
+                                        </button>
+                                        <div class="text-danger" ng-if="errorSeleccionado === error">
+                                            {{error.problema}}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" ng-click="cerrar()">Cerrar</button>
+            </div>
+        </script>
     </div>
 </div>
