@@ -76,7 +76,8 @@ $app->post('/u', function(){
             $db->doQuery($query);
         } else {
             // Si la cuenta no es de gasto matar el proceso
-            die('No se puede cambiar la cuenta contable, porque la cuenta no es cuenta de gasto y la compra ya tiene un detalle de gasto asociado.');
+            $db->doQuery("DELETE FROM compraproyecto WHERE id = $existe");
+            // die('No se puede cambiar la cuenta contable, porque la cuenta no es cuenta de gasto y la compra ya tiene un detalle de gasto asociado.');
         }
     }
 
