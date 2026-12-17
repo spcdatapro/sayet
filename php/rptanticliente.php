@@ -629,14 +629,27 @@ $app->post('/anticliente', function(){
                 cliente e ON a.idcliente = e.id
                     LEFT JOIN
                 (SELECT 
-                    a.idfactura, SUM(a.monto) AS monto
+                    x.idfactura, SUM(x.monto) AS monto
                 FROM
-                    detcobroventa a
-                        INNER JOIN 
-                    recibocli b ON a.idrecibocli = b.id
-                WHERE 
-                    b.fecha <= '$d->falstr'
-                GROUP BY idfactura) f ON f.idfactura = a.id
+                    (SELECT 
+                        p.idfactura, p.monto
+                    FROM
+                        detcobroventa p
+                            INNER JOIN 
+                        recibocli r ON p.idrecibocli = r.id
+                    WHERE 
+                        r.fecha <= '$d->falstr'
+                    UNION ALL
+                    SELECT 
+                        n.idfacturaafecta AS idfactura, n.total AS monto
+                    FROM
+                        factura n
+                    WHERE
+                        n.idtipofactura IN (9 , 13)
+                            AND n.idfacturaafecta > 0
+                            AND n.fecha <= '$d->falstr'
+                            AND (n.anulada = 0 OR (n.anulada = 1 AND n.fechaanula > '$d->falstr'))) x
+                GROUP BY x.idfactura) f ON f.idfactura = a.id
                     LEFT JOIN
                 (SELECT 
                     idfactura, id
@@ -655,12 +668,6 @@ $app->post('/anticliente', function(){
     $query.= $d->abreviado ? "AND DATEDIFF('$d->falstr', a.fecha) > 60 " : "";
     $query.=       "AND a.idtipofactura NOT IN (9 , 13) 
                     AND a.fecha <= '$d->falstr'
-                    AND a.id NOT IN (SELECT 
-                        idfacturaafecta
-                    FROM
-                        factura
-                    WHERE
-                        idtipofactura IN (9 , 13))
             ORDER BY 5 ASC , 6 ASC , 7 ASC , 9 ASC";
     // echo $query; return;
     $data = $db->getQuery($query);
